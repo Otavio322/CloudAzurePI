@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="../shared/img/favicon.png" />
+  <title>Login · CLIMORA</title>
+  <link rel="stylesheet" href="../shared/css/base.css" />
+  <link rel="stylesheet" href="login.css" />
+  <script src="../shared/js/theme.js"></script>
+</head>
+<body>
+  <main class="login">
+    <section class="login__hero">
+      <div class="hero__top">
+        <div class="hero__brand">
+          <div class="hero__logo"><img src="../shared/img/logo-climora.png" alt="Logo CLIMORA" /></div>
+          <span class="hero__name">CLIMORA</span>
+        </div>
+        <p class="hero__tag">Dashboard de Monitoramento Climático e Logístico</p>
+      </div>
+
+      <div class="hero__quote-box">
+        <blockquote class="hero__quote">
+          Dados precisos no momento certo fazem a diferença entre uma safra lucrativa e uma perdida.
+        </blockquote>
+        <p class="hero__quote-sub">Dashboard de Monitoramento Climático e Logístico</p>
+      </div>
+
+      <div class="hero__stats">
+        <div class="hero__stat"><div class="hero__stat-value">25</div><div class="hero__stat-label">Sensores IoT</div></div>
+        <div class="hero__stat"><div class="hero__stat-value">6</div><div class="hero__stat-label">Culturas</div></div>
+        <div class="hero__stat"><div class="hero__stat-value">38</div><div class="hero__stat-label">Exportadores</div></div>
+      </div>
+    </section>
+
+    <section class="login__panel">
+      <div class="login__box">
+        <h1 class="login__title">Acesse sua conta</h1>
+        <p class="login__subtitle">Dashboard de Monitoramento Climático e Logístico</p>
+
+        <div class="session-notice hidden" id="aviso-sessao" role="status"></div>
+
+        <form class="form" id="form-login" novalidate>
+          <div class="field">
+            <label for="email">E-mail</label>
+            <input type="email" id="email" placeholder="seu@email.com" autocomplete="username" required />
+          </div>
+          <div class="field">
+            <label for="senha">Senha</label>
+            <input type="password" id="senha" placeholder="••••••••••••••" autocomplete="current-password" required />
+          </div>
+          <div class="form__error hidden" id="erro-login" role="alert">E-mail ou senha incorretos.</div>
+          <button type="submit" class="form__submit">Entrar</button>
+          <p class="form__cadastro">Não tem conta? <a href="../cadastro/cadastro.html">Criar conta</a></p>
+        </form>
+
+        <div class="demo">
+          <div class="demo__head">
+            <span class="demo__title">Acesso ao sistema</span>
+          </div>
+          <p class="demo__title">Entre com o e-mail e a senha cadastrados no sistema.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../shared/js/auth.js"></script>
+  <script src="login.js"></script>
+</body>
+</html>
