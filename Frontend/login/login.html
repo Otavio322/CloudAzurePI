@@ -50,8 +50,13 @@
             <label for="senha">Senha</label>
             <input type="password" id="senha" placeholder="••••••••••••••" autocomplete="current-password" required />
           </div>
+          <div class="field hidden" id="campo-codigo">
+            <label for="codigo">Código do app autenticador</label>
+            <input type="text" id="codigo" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="000000" autocomplete="one-time-code" />
+          </div>
           <div class="form__error hidden" id="erro-login" role="alert">E-mail ou senha incorretos.</div>
           <button type="submit" class="form__submit">Entrar</button>
+          <button type="button" class="demo__link hidden" id="voltar-login">Usar outra conta</button>
           <p class="form__cadastro">Não tem conta? <a href="../cadastro/cadastro.html">Criar conta</a></p>
         </form>
 

@@ -1,0 +1,34 @@
+digraph G {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=12, nodesep=0.5, ranksep=0.55, pad=0.25, bgcolor="white", newrank=true];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, color="#33506b", fillcolor="#eef4fa", margin="0.16,0.09"];
+  edge  [fontname="Helvetica", fontsize=10, color="#33506b", fontcolor="#33506b"];
+
+  usuario [label="Usuário (navegador)", fillcolor="#fff6dd", color="#b8860b"];
+  esp     [label="ESP32 + DHT22\n(sensor no campo)", fillcolor="#fff6dd", color="#b8860b"];
+
+  subgraph cluster_nuvem {
+    label="Nuvem pública"; labeljust="l"; style="rounded,dashed"; color="#7a8fa3"; fontsize=12;
+    netlify [label="Front-end estático\nNetlify (PaaS)"];
+    render  [label="API Node.js / Express\nRender (PaaS)"];
+    clever  [label="MySQL gerenciado\nClever Cloud (PaaS)", shape=cylinder, fillcolor="#e6f4ea", color="#2f6f44"];
+    thing   [label="ThingSpeak\n(SaaS)"];
+  }
+
+  subgraph cluster_gh {
+    label="GitHub (SaaS)"; labeljust="l"; style="rounded,dashed"; color="#7a8fa3"; fontsize=12;
+    repo    [label="Repositório"];
+    actions [label="GitHub Actions\nci · deploy · previsao"];
+  }
+
+  usuario -> netlify [label=" HTTPS"];
+  netlify -> render  [label=" HTTPS + JWT (CORS restrito)"];
+  render  -> clever  [label=" SQL com TLS"];
+  render  -> thing   [label=" consulta a cada 20 s", style=dashed];
+  esp     -> thing   [label=" HTTP"];
+  repo    -> actions [label=" push / PR"];
+  actions -> render  [label=" Deploy Hook", color="#8a3b3b", fontcolor="#8a3b3b"];
+  actions -> netlify [label=" Netlify CLI", color="#8a3b3b", fontcolor="#8a3b3b"];
+  actions -> clever  [label=" previsão (Python)", style=dashed, color="#8a3b3b", fontcolor="#8a3b3b"];
+
+  {rank=same; usuario; esp; repo}
+}

@@ -1,0 +1,126 @@
+name: deploy-azure (preparado, execução manual)
+
+# Caminho alternativo, PREPARADO mas não utilizado na entrega: sobe o Climora inteiro no Azure
+# (App Service + MySQL Flexível + Static Web Apps) a partir de infra/main.bicep.
+# Só roda quando alguém clica em "Run workflow". Exige o login OIDC configurado (veja o README).
+on:
+  workflow_dispatch:
+    inputs:
+      grupo_recursos:
+        description: Grupo de recursos do Azure
+        default: rg-climora
+      regiao:
+        description: Região dos recursos
+        default: brazilsouth
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  GRUPO: ${{ inputs.grupo_recursos }}
+
+jobs:
+  infra:
+    name: infraestrutura (Bicep)
+    runs-on: ubuntu-latest
+    outputs:
+      api_nome: ${{ steps.bicep.outputs.api_nome }}
+      api_url: ${{ steps.bicep.outputs.api_url }}
+      front_nome: ${{ steps.bicep.outputs.front_nome }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Criar o grupo de recursos
+        run: az group create --name "$GRUPO" --location "${{ inputs.regiao }}" --output none
+
+      - name: Aplicar o Bicep
+        id: bicep
+        env:
+          MYSQL_ADMIN_PASSWORD: ${{ secrets.MYSQL_ADMIN_PASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
+          ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+        run: |
+          saidas=$(az deployment group create \
+            --resource-group "$GRUPO" \
+            --parameters infra/main.bicepparam \
+            --query properties.outputs --output json)
+          echo "api_nome=$(echo "$saidas" | jq -r .apiNome.value)" >> "$GITHUB_OUTPUT"
+          echo "api_url=$(echo "$saidas" | jq -r .apiUrl.value)" >> "$GITHUB_OUTPUT"
+          echo "front_nome=$(echo "$saidas" | jq -r .frontNome.value)" >> "$GITHUB_OUTPUT"
+          echo "front_url=$(echo "$saidas" | jq -r .frontUrl.value)" >> "$GITHUB_OUTPUT"
+
+      - name: Liberar o front no CORS da API
+        run: |
+          az webapp config appsettings set --resource-group "$GRUPO" \
+            --name "${{ steps.bicep.outputs.api_nome }}" \
+            --settings CORS_ORIGINS="${{ steps.bicep.outputs.front_url }}" --output none
+
+  backend:
+    name: backend -> App Service
+    needs: infra
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Empacotar o backend (o Azure roda o npm install no servidor)
+        run: |
+          cd Backend
+          zip -r ../backend.zip . -x "node_modules/*" "tests/*" ".env" ".git/*"
+
+      - name: Enviar para o App Service
+        run: |
+          az webapp deploy --resource-group "$GRUPO" \
+            --name "${{ needs.infra.outputs.api_nome }}" \
+            --src-path backend.zip --type zip
+
+      - name: Esperar a API responder saudável
+        run: |
+          for tentativa in $(seq 1 30); do
+            codigo=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "${{ needs.infra.outputs.api_url }}/api/health" || true)
+            echo "tentativa $tentativa: HTTP $codigo"
+            [ "$codigo" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "::error::A API não respondeu 200 em /api/health."
+          exit 1
+
+  frontend:
+    name: frontend -> Static Web Apps
+    needs: infra
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Obter o token de deploy do Static Web Apps
+        run: |
+          token=$(az staticwebapp secrets list --name "${{ needs.infra.outputs.front_nome }}" \
+            --resource-group "$GRUPO" --query properties.apiKey --output tsv)
+          echo "::add-mask::$token"
+          echo "SWA_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ env.SWA_TOKEN }}
+          action: upload
+          app_location: Frontend
+          skip_app_build: true

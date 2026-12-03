@@ -1,0 +1,130 @@
+name: deploy
+
+# Deploy automático da branch main, SOMENTE depois de o workflow "ci" terminar com sucesso.
+#   Backend -> Render  (Deploy Hook)         só se Backend/ ou render.yaml mudaram
+#   Front   -> Netlify (CLI)                 só se Frontend/ ou netlify.toml mudaram
+# "Mudaram" = alterado desde o último deploy bem-sucedido. Isso evita gastar créditos do Netlify
+# (cada deploy de produção consome 15 dos 300 créditos mensais do plano gratuito).
+# Ninguém envia arquivos nem clica no painel: o push na main dispara tudo.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:   # execução manual publica as duas partes
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-producao
+  cancel-in-progress: false
+
+jobs:
+  mudancas:
+    name: o que mudou desde o último deploy
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      backend: ${{ steps.filtro.outputs.backend }}
+      frontend: ${{ steps.filtro.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      - id: filtro
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          EVENTO: ${{ github.event_name }}
+        run: |
+          base=""
+          if [ "$EVENTO" != "workflow_dispatch" ]; then
+            base=$(gh run list --workflow deploy.yml --branch main --status success --limit 1 \
+              --json headSha --jq '.[0].headSha // empty' || true)
+          fi
+
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "Sem deploy anterior conhecido (ou execução manual): publicando as duas partes."
+            backend=true
+            frontend=true
+          else
+            alterados=$(git diff --name-only "$base" "$SHA")
+            echo "Arquivos alterados desde o último deploy ($base):"
+            echo "$alterados"
+            if grep -qE '^(Backend/|render\.yaml)' <<< "$alterados"; then backend=true; else backend=false; fi
+            if grep -qE '^(Frontend/|netlify\.toml)' <<< "$alterados"; then frontend=true; else frontend=false; fi
+          fi
+
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+          echo "Backend: $backend | Frontend: $frontend" >> "$GITHUB_STEP_SUMMARY"
+
+  backend:
+    name: backend -> Render
+    needs: mudancas
+    if: needs.mudancas.result == 'success' && needs.mudancas.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pedir o deploy ao Render
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::warning::Secret RENDER_DEPLOY_HOOK_URL não configurado: deploy do backend ignorado."
+            exit 0
+          fi
+          curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK_URL" > /dev/null
+          echo "Deploy do backend solicitado ao Render."
+
+      - name: Esperar a API responder saudável (/api/health)
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "::notice::Variável API_URL não configurada: verificação de saúde ignorada."
+            exit 0
+          fi
+          for tentativa in $(seq 1 30); do
+            codigo=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "$API_URL/api/health" || true)
+            echo "tentativa $tentativa: HTTP $codigo"
+            if [ "$codigo" = "200" ]; then
+              echo "API saudável."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::A API não respondeu 200 em /api/health depois do deploy."
+          exit 1
+
+  frontend:
+    name: frontend -> Netlify
+    needs: [mudancas, backend]
+    if: ${{ !cancelled() && needs.mudancas.result == 'success' && needs.mudancas.outputs.frontend == 'true' && needs.backend.result != 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Publicar a pasta Frontend no Netlify
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+            echo "::warning::Secrets NETLIFY_AUTH_TOKEN/NETLIFY_SITE_ID não configurados: deploy do front ignorado."
+            exit 0
+          fi
+          npx --yes netlify-cli@27.19.0 deploy --prod --dir=Frontend --message "deploy ${SHA::7}"
+          echo "Front publicado no Netlify (commit ${SHA::7})." >> "$GITHUB_STEP_SUMMARY"

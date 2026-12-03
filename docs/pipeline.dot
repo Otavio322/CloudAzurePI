@@ -1,0 +1,19 @@
+digraph P {
+  graph [rankdir=TB, fontname="Helvetica", nodesep=0.4, ranksep=0.4, pad=0.25, bgcolor="white"];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, color="#33506b", fillcolor="#eef4fa", margin="0.16,0.09"];
+  edge  [fontname="Helvetica", fontsize=10, color="#33506b", fontcolor="#33506b"];
+
+  push  [label="push ou pull request", fillcolor="#fff6dd", color="#b8860b"];
+  ci    [label="ci\nbackend: npm ci, build e testes\nfrontend: estrutura e sintaxe\ninfra: compilar o Bicep", fillcolor="#e6f4ea", color="#2f6f44"];
+  falha [label="Falhou: nada é publicado", fillcolor="#fbeaea", color="#8a3b3b"];
+  mud   [label="deploy (só na main)\no que mudou desde o último deploy?"];
+  back  [label="Backend mudou?\nDeploy Hook do Render\ne espera /api/health = 200"];
+  front [label="Frontend mudou?\nNetlify CLI\n(--prod --dir=Frontend)"];
+
+  push -> ci;
+  ci -> falha [label=" falha", color="#8a3b3b", fontcolor="#8a3b3b"];
+  ci -> mud   [label=" sucesso"];
+  mud -> back;
+  back -> front [label=" saudável"];
+  {rank=same; ci; falha}
+}

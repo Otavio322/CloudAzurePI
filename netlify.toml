@@ -1,0 +1,12 @@
+# Front-end estático no Netlify (o que está no ar hoje): publica a pasta Frontend, sem etapa de build.
+# O deploy é feito pelo GitHub Actions (.github/workflows/deploy.yml) depois que o CI passa.
+[build]
+  publish = "Frontend"
+  command = "echo 'front estático, sem build'"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"

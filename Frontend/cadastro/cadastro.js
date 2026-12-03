@@ -1,4 +1,6 @@
-const API_URL = 'https://temperaturapi.onrender.com';
+const API_URL = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+  ? 'http://localhost:3000'
+  : 'https://temperaturapi.onrender.com';
 
 const form = document.getElementById('form');
 const erro = document.getElementById('erro');

@@ -1,0 +1,17 @@
+/* seguranca.css — tela de verificação em duas etapas */
+.sec { max-width: 640px; }
+.sec__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.sec__msg { margin-bottom: 16px; padding: 10px 14px; border-radius: var(--radius); font-size: 14px;
+  background: rgba(74, 222, 128, 0.12); color: var(--green); border: 1px solid rgba(74, 222, 128, 0.3); }
+.sec__msg--erro { background: rgba(248, 113, 113, 0.12); color: var(--red); border-color: rgba(248, 113, 113, 0.3); }
+.sec__config { margin-top: 20px; display: flex; flex-direction: column; gap: 14px; }
+.sec__passos { margin: 0; padding-left: 20px; color: var(--blue-200); font-size: 14px; line-height: 1.7; }
+.sec__qr { background: #fff; padding: 8px; border-radius: var(--radius); align-self: flex-start; }
+.sec__manual { margin: 0; font-size: 13px; color: var(--blue-300); }
+.sec__manual code { color: var(--gold); letter-spacing: 1px; word-break: break-all; }
+.sec__texto { margin: 0 0 16px; color: var(--blue-200); font-size: 14px; }
+.sec__form { display: flex; flex-direction: column; gap: 10px; max-width: 320px; }
+.sec__form label { font-size: 14px; color: var(--blue-200); }
+.sec__form input { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--navy-800); color: #fff; font-size: 16px; }
+.sec__form input:focus { outline: none; box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.2); }

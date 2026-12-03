@@ -39,6 +39,20 @@
   document.getElementById('user-nome').textContent = usuario.nome;
   document.getElementById('user-perfil').textContent = Auth.nomePerfil(usuario.perfil);
 
+  // Link "Segurança" (2FA) adicionado ao menu de todas as telas, sem editar cada HTML.
+  const navegacao = document.querySelector('.sidebar__nav');
+  if (navegacao && !navegacao.querySelector('[data-page="seguranca"]')) {
+    const linkSeguranca = document.createElement('a');
+    linkSeguranca.className = pagina === 'seguranca' ? 'nav__link active' : 'nav__link';
+    linkSeguranca.href = '../seguranca/seguranca.html';
+    linkSeguranca.dataset.page = 'seguranca';
+    // Conteúdo estático (sem dados do usuário): ícone de cadeado + texto.
+    linkSeguranca.innerHTML =
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">' +
+      '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Segurança';
+    navegacao.appendChild(linkSeguranca);
+  }
+
   document.querySelectorAll('.nav__link').forEach(link => {
     if (!Auth.podeAcessar(link.dataset.page)) link.classList.add('hidden');
   });

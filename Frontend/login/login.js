@@ -5,6 +5,32 @@
   const inputSenha = document.getElementById('senha');
   const erro = document.getElementById('erro-login');
   const botaoEntrar = form.querySelector('[type="submit"]');
+  const campoCodigo = document.getElementById('campo-codigo');
+  const inputCodigo = document.getElementById('codigo');
+  const botaoVoltar = document.getElementById('voltar-login');
+  let etapaCodigo = false;
+
+  const rotuloBotao = () => (etapaCodigo ? 'Verificar código' : 'Entrar');
+
+  function irParaEtapaDoCodigo() {
+    etapaCodigo = true;
+    inputEmail.readOnly = true;
+    inputSenha.readOnly = true;
+    campoCodigo.classList.remove('hidden');
+    botaoVoltar.classList.remove('hidden');
+    inputCodigo.focus();
+  }
+
+  botaoVoltar.addEventListener('click', () => {
+    etapaCodigo = false;
+    inputEmail.readOnly = false;
+    inputSenha.readOnly = false;
+    inputCodigo.value = '';
+    campoCodigo.classList.add('hidden');
+    botaoVoltar.classList.add('hidden');
+    erro.classList.add('hidden');
+    botaoEntrar.textContent = rotuloBotao();
+  });
 
   function exibirErro(mensagem) {
     erro.textContent = mensagem;
@@ -53,16 +79,29 @@
     evento.preventDefault();
     erro.classList.add('hidden');
     botaoEntrar.disabled = true;
-    botaoEntrar.textContent = 'Entrando…';
+    botaoEntrar.textContent = etapaCodigo ? 'Verificando…' : 'Entrando…';
 
     try {
-      await Auth.entrar(inputEmail.value, inputSenha.value);
+      const codigo = inputCodigo.value.trim();
+      if (etapaCodigo && !/^\d{6}$/.test(codigo)) {
+        exibirErro('Digite os 6 dígitos do código do app autenticador.');
+        return;
+      }
+      const resultado = await Auth.entrar(inputEmail.value, inputSenha.value, etapaCodigo ? codigo : undefined);
+      if (resultado && resultado.requer2fa) {
+        irParaEtapaDoCodigo();
+        return;
+      }
       window.location.href = '../dashboard/dashboard.html';
     } catch (falha) {
       exibirErro(falha.message);
+      if (etapaCodigo) {
+        inputCodigo.value = '';
+        inputCodigo.focus();
+      }
     } finally {
       botaoEntrar.disabled = false;
-      botaoEntrar.textContent = 'Entrar';
+      botaoEntrar.textContent = rotuloBotao();
     }
   });
 })();

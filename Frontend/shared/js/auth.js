@@ -3,14 +3,16 @@
  * A API continua sendo responsável por validar token e permissões.
  */
 const Auth = (() => {
-  const API_BASE_URL = 'https://temperaturapi.onrender.com/api';
+  const API_BASE_URL = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+    ? 'http://localhost:3000/api'
+    : 'https://temperaturapi.onrender.com/api';
   const CHAVE_TOKEN = 'climora:token';
   const CHAVE_USUARIO = 'climora:usuario';
 
   const PERMISSOES = {
-    PRODUTOR: ['dashboard', 'sensores', 'previsoes', 'alertas'],
-    ANALISTA: ['dashboard', 'sensores', 'previsoes', 'alertas'],
-    ADMIN: ['dashboard', 'sensores', 'previsoes', 'alertas', 'relatorios', 'admin'],
+    PRODUTOR: ['dashboard', 'sensores', 'previsoes', 'alertas', 'seguranca'],
+    ANALISTA: ['dashboard', 'sensores', 'previsoes', 'alertas', 'seguranca'],
+    ADMIN: ['dashboard', 'sensores', 'previsoes', 'alertas', 'relatorios', 'admin', 'seguranca'],
   };
 
   const NOMES_PERFIL = {
@@ -105,12 +107,16 @@ const Auth = (() => {
     return nome;
   }
 
-  async function entrar(email, senha) {
+  // Retorna { requer2fa: true } quando a conta usa verificação em duas etapas e o código ainda não foi enviado.
+  async function entrar(email, senha, codigo) {
+    const corpo = { email, senha };
+    if (codigo) corpo.codigo = codigo;
     const dados = await requisitar('/autenticacao/login', {
       metodo: 'POST',
-      corpo: { email, senha },
+      corpo,
       incluirToken: false,
     });
+    if (dados.requer2fa) return { requer2fa: true };
     if (typeof dados.token !== 'string' || !dados.usuario) {
       throw new Error('A API retornou dados de autenticação inválidos.');
     }
@@ -162,5 +168,20 @@ const Auth = (() => {
     return NOMES_PERFIL[perfil] || 'Usuário';
   }
 
-  return { entrar, validarSessao, usuario, sair, podeAcessar, nomePerfil, requisitar, baixarArquivo };
+  function configurar2fa() {
+    return requisitar('/autenticacao/2fa/configurar', { metodo: 'POST', corpo: {} });
+  }
+
+  function ativar2fa(codigo) {
+    return requisitar('/autenticacao/2fa/ativar', { metodo: 'POST', corpo: { codigo } });
+  }
+
+  function desativar2fa(senha, codigo) {
+    return requisitar('/autenticacao/2fa/desativar', { metodo: 'POST', corpo: { senha, codigo } });
+  }
+
+  return {
+    entrar, validarSessao, usuario, sair, podeAcessar, nomePerfil, requisitar, baixarArquivo,
+    configurar2fa, ativar2fa, desativar2fa,
+  };
 })();
