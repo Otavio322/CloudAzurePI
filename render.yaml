@@ -1,5 +1,3 @@
-# Infraestrutura do backend no Render (o que está no ar hoje). Descreve o serviço em código;
-# os valores dos segredos NÃO ficam aqui (sync: false = informados só no painel do Render).
 services:
   - type: web
     name: temperaturapi
@@ -10,8 +8,7 @@ services:
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /api/health
-    # O deploy é disparado pelo GitHub Actions (.github/workflows/deploy.yml) depois que o CI passa.
-    autoDeployTrigger: "off"
+    autoDeployTrigger: commit
     envVars:
       - key: NODE_ENV
         value: production

@@ -118,7 +118,7 @@ Em um banco que **já tem dados**, nunca rode o `migrate`: aplique só o `Backen
 
 **2. Backend (Render).** Crie um **Web Service** ligado a este repositório (branch `main`) com:
 Root Directory `Backend`, Build Command `npm ci`, Start Command `npm start`, Health Check Path
-`/api/health` e **Auto-Deploy desligado** (o deploy vem do GitHub Actions). Cadastre as variáveis de
+`/api/health` e **Auto-Deploy ativo** (a cada commit na `main` o Render publica a API; o `deploy.yml` também aciona o Deploy Hook e espera a saúde). Cadastre as variáveis de
 ambiente da seção 6 (o `render.yaml` lista todas). Em *Settings > Deploy Hook*, copie a URL.
 
 **3. Front-end (Netlify).** Crie um site (pode ser pelo painel, arrastando a pasta `Frontend` uma vez).

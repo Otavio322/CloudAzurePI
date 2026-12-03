@@ -7,7 +7,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const bcrypt = require('bcryptjs');
 
-// Banco simulado em memória: troca as funções do repositório antes de as rotas serem usadas.
+
 const repo = require('../../src/repositorios/usuarios');
 const SENHA = 'SenhaForte123';
 const usuario = {
@@ -54,7 +54,7 @@ test('fluxo completo do 2FA: configurar, ativar, login em duas etapas e desativa
   assert.ok(r.dados.token);
   const token = r.dados.token;
 
-  // Gera o QR code
+  
   r = await chamar('/2fa/configurar', {}, token);
   assert.equal(r.status, 200);
   assert.match(r.dados.qrcode, /^data:image\/png;base64,/);
@@ -65,41 +65,41 @@ test('fluxo completo do 2FA: configurar, ativar, login em duas etapas e desativa
   assert.equal(usuario.totp_ativo, false, 'só ativa depois de confirmar o código');
   const segredo = r.dados.segredo;
 
-  // Antes de ativar, o login continua sem pedir código
+  
   r = await chamar('/login', { email: usuario.email, senha: SENHA });
   assert.ok(r.dados.token);
 
-  // Código errado não ativa; código certo ativa
+  
   r = await chamar('/2fa/ativar', { codigo: '000000' }, token);
   assert.equal(r.status, 400);
   r = await chamar('/2fa/ativar', { codigo: gerarCodigo(segredo) }, token);
   assert.equal(r.status, 200);
   assert.equal(usuario.totp_ativo, true);
 
-  // Login passa a exigir o código: sem ele não entrega token
+ 
   r = await chamar('/login', { email: usuario.email, senha: SENHA });
   assert.equal(r.status, 200);
   assert.equal(r.dados.requer2fa, true);
   assert.equal(r.dados.token, undefined);
 
-  // Código errado é recusado; senha errada continua recusada
+  
   r = await chamar('/login', { email: usuario.email, senha: SENHA, codigo: '000000' });
   assert.equal(r.status, 401);
   r = await chamar('/login', { email: usuario.email, senha: 'errada', codigo: gerarCodigo(segredo) });
   assert.equal(r.status, 401);
 
-  // Senha e código certos entram
+  
   r = await chamar('/login', { email: usuario.email, senha: SENHA, codigo: gerarCodigo(segredo) });
   assert.equal(r.status, 200);
   assert.ok(r.dados.token);
   assert.equal(r.dados.usuario.totp_ativo, true);
   assert.equal(JSON.stringify(r.dados).includes('totp_segredo_enc'), false, 'o segredo nunca sai pela API');
 
-  // Não dá para reconfigurar com o 2FA ativo
+  
   r = await chamar('/2fa/configurar', {}, token);
   assert.equal(r.status, 409);
 
-  // Desativar exige senha E código
+  
   r = await chamar('/2fa/desativar', { senha: 'errada', codigo: gerarCodigo(segredo) }, token);
   assert.equal(r.status, 400);
   r = await chamar('/2fa/desativar', { senha: SENHA, codigo: '000000' }, token);
@@ -108,7 +108,7 @@ test('fluxo completo do 2FA: configurar, ativar, login em duas etapas e desativa
   assert.equal(r.status, 200);
   assert.equal(usuario.totp_ativo, false);
 
-  // De volta ao login simples
+  
   r = await chamar('/login', { email: usuario.email, senha: SENHA });
   assert.ok(r.dados.token);
 });
